@@ -126,7 +126,7 @@ function hybrj(f!::Function, g!::Function, x0::Vector{Float64}, xtol::Float64,
     fjac = Array{Float64}(undef, n, n)
     lwa = ceil(Int, (n*(3*n+13))/2)
     wa = ones(lwa)
-    trace = AlgoTrace(x0, f!, show_trace, tracing, maxit)
+    trace = AlgoTrace(x0, f!, show_trace, tracing, maxit; g! = g!)
 
     r = Array{Float64}(undef, lr)
     qtf = Array{Float64}(undef, n)
@@ -143,8 +143,8 @@ function hybrj(f!::Function, g!::Function, x0::Vector{Float64}, xtol::Float64,
                                  _fvec::Ptr{Cdouble}, _fjac::Ptr{Cdouble},
                                  ldfjac::Cint, iflag::Cint)
         local fvec = unsafe_wrap(Array, _fvec, n)
-        fjac_flat = unsafe_wrap(Array, _fjac, ldfjac*n)
-        fjac = reshape(fjac_flat, Int(ldfjac), Int(n))
+        local fjac_flat = unsafe_wrap(Array, _fjac, ldfjac*n)
+        local fjac = reshape(fjac_flat, Int(ldfjac), Int(n))
         local x = unsafe_wrap(Array, _x, n)
 
         if iflag < 0
@@ -155,7 +155,7 @@ function hybrj(f!::Function, g!::Function, x0::Vector{Float64}, xtol::Float64,
         if iflag == 1
             _trace.f!(fvec, x)
         elseif iflag == 2
-            g!(fjac, x) # FIXME: store g! in _trace::AlgoTrace, just like f!
+            _trace.g!(fjac, x)
         end
 
         push!(_trace, x, fvec, iflag)
@@ -394,7 +394,7 @@ function lmdif(f!::Function, x0::Vector{Float64}, m::Int, tol::Float64,
     lwa = m*n+5*n+m
     iwa = Array{Int}(undef, n)
     wa = Array{Float64}(undef, lwa)
-    trace = AlgoTrace(x0, f!, show_trace, tracing, maxitm)
+    trace = AlgoTrace(x0, f!, show_trace, tracing, maxit)
 
     diag = Array{Float64}(undef, n)
     nfev = [0]
@@ -507,7 +507,7 @@ function lmder(f!::Function, g!::Function, x0::Vector{Float64}, m::Int,
     lwa = m*n+5*n+m
     iwa = Array{Int}(undef, n)
     wa = Array{Float64}(undef, lwa)
-    trace = AlgoTrace(x0, f!, show_trace, tracing, maxit)
+    trace = AlgoTrace(x0, f!, show_trace, tracing, maxit; g! = g!)
 
     diag = Array{Float64}(undef, n)
     nfev = [0]
@@ -529,8 +529,8 @@ function lmder(f!::Function, g!::Function, x0::Vector{Float64}, m::Int,
                                  _fjac::Ptr{Cdouble}, ldfjac::Cint,
                                  iflag::Cint)
         local fvec = unsafe_wrap(Array, _fvec, m)
-        fjac_flat = unsafe_wrap(Array, _fjac, ldfjac*n)
-        fjac = reshape(fjac_flat, Int(ldfjac), Int(n))
+        local fjac_flat = unsafe_wrap(Array, _fjac, ldfjac*n)
+        local fjac = reshape(fjac_flat, Int(ldfjac), Int(n))
         local x = unsafe_wrap(Array, _x, n)
         if iflag < 0
             print(fvec)
@@ -540,7 +540,7 @@ function lmder(f!::Function, g!::Function, x0::Vector{Float64}, m::Int,
         if iflag == 1
             _trace.f!(fvec, x)
         elseif iflag == 2
-            g!(fjac, x) # FIXME: store g! in trace::AlgoTrace, just like f!
+            _trace.g!(fjac, x)
         end
 
         push!(_trace, x, fvec, iflag)

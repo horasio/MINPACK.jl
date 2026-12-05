@@ -41,15 +41,16 @@ mutable struct AlgoTrace
     last_feval_time::Float64
     tot_time::Float64
     f!::Function
+    g!::Union{Function,Nothing}
 
     function AlgoTrace(x_init::Vector{Float64}, f!::Function, verbose::Bool=false, tracing::Bool=false,
-                       maxit::Int=typemax(Int))
+                       maxit::Int=typemax(Int); g!::Union{Function,Nothing}=nothing)
         if verbose
             tracing = true
         end
         x_old = tracing ? copy(x_init) : Array{Float64}(undef, 0)
         states = Array{IterationState}(undef,0)
-        new(0, 0, verbose, tracing, maxit, x_old, states, 1, time(), time(), NaN, f!)
+        new(0, 0, verbose, tracing, maxit, x_old, states, 1, time(), time(), NaN, f!, g!)
     end
 end
 
