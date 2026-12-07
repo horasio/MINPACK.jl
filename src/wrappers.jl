@@ -594,6 +594,11 @@ function lmder(f!::Function, g!::Function, x0::Vector{Float64}, m::Int,
 end
 
 ## Wrapping fdjac1 routine
+
+struct FDJAC1Box
+    f! :: Function
+end
+
 function fdjac1(f!::Function, x0::Vector{Float64};
                _n::Int=length(x0), ml::Int=_n-1, mu::Int=_n-1,
                epsfcn::Float64=0.0)
@@ -608,12 +613,13 @@ function fdjac1(f!::Function, x0::Vector{Float64};
     wa1 = Array{Float64}(undef, n)
     wa2 = Array{Float64}(undef, n)
 
-    # FIXME : add an AlgoTrace like the other functions above
-    function _fdjac1_func_wrapper(_p::Ptr{Cvoid}, n::Cint, _x::Ptr{Cdouble},
+    box = FDJAC1Box(f!)
+
+    function _fdjac1_func_wrapper(_box::FDJAC1Box, n::Cint, _x::Ptr{Cdouble},
                                   _fvec::Ptr{Cdouble}, iflag::Cint)
         local fvec = unsafe_wrap(Array, _fvec, n)
         local x = unsafe_wrap(Array, _x, n)
-        f!(fvec, x)
+        _box.f!(fvec, x)
 
         Cint(0)
     end
@@ -621,12 +627,14 @@ function fdjac1(f!::Function, x0::Vector{Float64};
     _fdjac1_cfunc = @cfunction(
         $_fdjac1_func_wrapper,
         Cint,
-        (Ptr{Cvoid}, Cint, Ptr{Cdouble}, Ptr{Cdouble}, Cint)
+        (Ref{FDJAC1Box}, Cint, Ptr{Cdouble}, Ptr{Cdouble}, Cint)
     )
+
+    box_ref = Ref(box)
 
     return_code = @ccall libcminpack.:fdjac1(
         _fdjac1_cfunc::Ptr{Cvoid},
-        pointer_from_objref(nothing)::Ptr{Cvoid},
+        box_ref::Ref{FDJAC1Box},
         n::Cint,
         x::Ptr{Cdouble},
         fvec::Ptr{Cdouble},
